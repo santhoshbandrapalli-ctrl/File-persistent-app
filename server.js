@@ -1,19 +1,20 @@
-import express from 'express';
+﻿import express from 'express';
 import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const SEED_FILE = path.join(__dirname, 'data', 'faculty.json');
+const DATA_FILE = process.env.VERCEL ? '/tmp/faculty.json' : SEED_FILE;
+const ensureSeed = () => { if (process.env.VERCEL && !fs.existsSync(DATA_FILE)) { fs.copyFileSync(SEED_FILE, DATA_FILE); } };
 
 const app = express();
 
 // Middleware to read JSON data from request body
 app.use(express.json());
 
-const readData=() => {
-    const data = fs.readFileSync('./data/faculty.json', 'utf8');
-    return JSON.parse(data);
-}
+const readData = () => { ensureSeed(); const data = fs.readFileSync(DATA_FILE, 'utf8'); return JSON.parse(data); };
 
-const writeData=(data) => {
-    fs.writeFileSync('./data/faculty.json', JSON.stringify(data, null, 2));
-}
+const writeData = (data) => { ensureSeed(); fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2)); };
 
 // 1. POST - Create a new faculty URL: http://localhost:5000/faculty
 app.post("/api/v1/faculty", (req, res) => {
@@ -153,10 +154,10 @@ app.delete("/api/v1/faculty/:id", (req, res) => {
 // ==================================================
 // Start the server
 // ==================================================
-app.listen(5000, () => {
+app.get("/", (req, res) => { res.status(200).json({ message: "File-Persistent Faculty API is running", endpoints: ["/api/v1/faculty", "/api/v1/faculty/:id"] }); });
 
-    console.log(
-        "Server is running at http://localhost:5000/"
-    );
+if (!process.env.VERCEL) {
+  app.listen(5000, () => { console.log("Server is running at http://localhost:5000/"); });
+}
 
-});
+export default app;
